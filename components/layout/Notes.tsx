@@ -41,6 +41,7 @@ import {
 } from "@/store/features/notesApi";
 import LinkToTopicModal from "../modals/LinkToTopicModal";
 import { getErrorMessage } from "@/utils/error";
+import { pickList, pickTotal } from "@/utils/pagination";
 
 const { Title, Text } = Typography;
 
@@ -69,41 +70,6 @@ const beforeUploadFile = (file: File) => {
   return true;
 };
 
-const pickNotesList = (payload: unknown): NotesItem[] => {
-  if (Array.isArray(payload)) {
-    return payload as NotesItem[];
-  }
-
-  if (!payload || typeof payload !== "object") {
-    return [];
-  }
-
-  const data = payload as Record<string, unknown>;
-  const directCandidates = [data.data, data.items, data.results, data.rows, data.notes];
-
-  for (const candidate of directCandidates) {
-    if (Array.isArray(candidate)) {
-      return candidate as NotesItem[];
-    }
-  }
-
-  return [];
-};
-
-const pickTotal = (payload: unknown, fallbackLength: number) => {
-  if (!payload || typeof payload !== "object") {
-    return fallbackLength;
-  }
-
-  const data = payload as Record<string, unknown>;
-
-  if (typeof data.total === "number") {
-    return data.total;
-  }
-
-  return fallbackLength;
-};
-
 export default function Notes() {
   const [form] = Form.useForm<NotesFormValues>();
   const [searchText, setSearchText] = useState("");
@@ -130,10 +96,13 @@ export default function Notes() {
     page,
     limit,
     search: searchText || undefined,
+    isActive: statusTab === "active",
   });
 
   const notes = useMemo(() => {
-    return pickNotesList(data).filter((note) => (note.isActive !== false) === (statusTab === "active"));
+    return pickList<NotesItem>(data, ["data", "items", "results", "rows", "notes"]).filter(
+      (note) => (note.isActive !== false) === (statusTab === "active"),
+    );
   }, [data, statusTab]);
 
   const total = useMemo(() => pickTotal(data, notes.length), [data, notes.length]);
@@ -331,7 +300,11 @@ export default function Notes() {
       setStatusUpdatingId(record.id);
       await updateNotes({ id: record.id, body: { isActive: nextActive } }).unwrap();
       message.success(`Notes ${nextActive ? "unblocked" : "blocked"} successfully.`);
-      refetch();
+      if (page > 1 && notes.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        refetch();
+      }
     } catch (error: unknown) {
       message.error(getErrorMessage(error, "Unable to update notes status."));
     } finally {
@@ -344,7 +317,11 @@ export default function Notes() {
       setDeletingId(record.id);
       await permanentDeleteNotes(record.id).unwrap();
       message.success("Notes deleted successfully.");
-      refetch();
+      if (page > 1 && notes.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        refetch();
+      }
     } catch (error: unknown) {
       message.error(getErrorMessage(error, "Unable to delete notes."));
     } finally {
@@ -504,8 +481,9 @@ export default function Notes() {
               pageSize: limit,
               total,
               showSizeChanger: true,
+              showTotal: (t, range) => (t > 0 ? `${range[0]}-${range[1]} of ${t}` : ""),
               onChange: (nextPage, nextPageSize) => {
-                setPage(nextPage);
+                setPage(nextPageSize !== limit ? 1 : nextPage);
                 setLimit(nextPageSize);
               },
             }}

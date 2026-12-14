@@ -41,7 +41,11 @@ export default function McqTests() {
       setDeletingId(testId);
       await deleteTest(testId).unwrap();
       message.success("Test deleted successfully.");
-      refetch();
+      if (page > 1 && tests.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        refetch();
+      }
     } catch (error: unknown) {
       message.error(getErrorMessage(error, "Unable to delete test."));
     } finally {
@@ -182,8 +186,9 @@ export default function McqTests() {
               pageSize: limit,
               total,
               showSizeChanger: true,
+              showTotal: (t, range) => (t > 0 ? `${range[0]}-${range[1]} of ${t}` : ""),
               onChange: (nextPage, nextPageSize) => {
-                setPage(nextPage);
+                setPage(nextPageSize !== limit ? 1 : nextPage);
                 setLimit(nextPageSize);
               },
             }}

@@ -24,6 +24,7 @@ import {
   useUpdateTestimonialMutation,
 } from "@/store/features/testimonialsApi";
 import { getErrorMessage } from "@/utils/error";
+import { pickList, pickTotal } from "@/utils/pagination";
 
 const { Title, Text } = Typography;
 
@@ -32,37 +33,7 @@ type TestimonialFormValues = {
   review: string;
 };
 
-const pickTestimonialList = (payload: unknown): TestimonialItem[] => {
-  if (Array.isArray(payload)) {
-    return payload as TestimonialItem[];
-  }
-
-  if (!payload || typeof payload !== "object") {
-    return [];
-  }
-
-  const data = payload as Record<string, unknown>;
-  const directCandidates = [data.data, data.items, data.results, data.rows, data.testimonials];
-
-  for (const candidate of directCandidates) {
-    if (Array.isArray(candidate)) {
-      return candidate as TestimonialItem[];
-    }
-  }
-
-  if (data.data && typeof data.data === "object") {
-    const nested = data.data as Record<string, unknown>;
-    const nestedCandidates = [nested.data, nested.items, nested.results, nested.rows, nested.testimonials];
-
-    for (const candidate of nestedCandidates) {
-      if (Array.isArray(candidate)) {
-        return candidate as TestimonialItem[];
-      }
-    }
-  }
-
-  return [];
-};
+const TESTIMONIAL_LIST_KEYS = ["data", "items", "results", "rows", "testimonials"];
 
 const formatDateTime = (value?: string) => {
   if (!value) {
@@ -80,20 +51,27 @@ export default function Testimonials() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const [statusTab, setStatusTab] = useState<"active" | "blocked">("active");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
-  const { data, isFetching } = useGetTestimonialsQuery();
+  const { data, isFetching } = useGetTestimonialsQuery({
+    page,
+    limit,
+    isActive: statusTab === "active",
+  });
   const [updateTestimonial, { isLoading: isUpdating }] = useUpdateTestimonialMutation();
   const [deleteTestimonial] = useDeleteTestimonialMutation();
 
   const testimonials = useMemo(() => {
-    return pickTestimonialList(data).filter((testimonial) => {
+    return pickList<TestimonialItem>(data, TESTIMONIAL_LIST_KEYS).filter((testimonial) => {
       const isActive = testimonial.isActive !== false;
       return isActive === (statusTab === "active");
     });
   }, [data, statusTab]);
+  const total = useMemo(() => pickTotal(data, testimonials.length), [data, testimonials.length]);
 
   const editingTestimonial = useMemo(
-    () => pickTestimonialList(data).find((testimonial) => testimonial.id === editingId) ?? null,
+    () => pickList<TestimonialItem>(data, TESTIMONIAL_LIST_KEYS).find((testimonial) => testimonial.id === editingId) ?? null,
     [data, editingId],
   );
 
@@ -138,6 +116,9 @@ export default function Testimonials() {
       setStatusUpdatingId(record.id);
       await updateTestimonial({ id: record.id, body: { isActive: nextActive } }).unwrap();
       message.success(`Testimonial ${nextActive ? "unblocked" : "blocked"} successfully.`);
+      if (page > 1 && testimonials.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      }
     } catch (error: unknown) {
       message.error(getErrorMessage(error, "Unable to update testimonial status."));
     } finally {
@@ -150,6 +131,9 @@ export default function Testimonials() {
       setDeletingId(record.id);
       await deleteTestimonial(record.id).unwrap();
       message.success("Testimonial deleted successfully.");
+      if (page > 1 && testimonials.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      }
     } catch (error: unknown) {
       message.error(getErrorMessage(error, "Unable to delete testimonial."));
     } finally {
@@ -254,7 +238,10 @@ export default function Testimonials() {
 
         <Tabs
           activeKey={statusTab}
-          onChange={(key) => setStatusTab(key as "active" | "blocked")}
+          onChange={(key) => {
+            setStatusTab(key as "active" | "blocked");
+            setPage(1);
+          }}
           items={[
             { key: "active", label: "Active List" },
             { key: "blocked", label: "InActive List" },
@@ -267,6 +254,17 @@ export default function Testimonials() {
           dataSource={testimonials}
           size="small"
           loading={isFetching}
+          pagination={{
+            current: page,
+            pageSize: limit,
+            total,
+            showSizeChanger: true,
+            showTotal: (t, range) => (t > 0 ? `${range[0]}-${range[1]} of ${t}` : ""),
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPageSize !== limit ? 1 : nextPage);
+              setLimit(nextPageSize);
+            },
+          }}
           scroll={{ x: 900 }}
         />
       </div>

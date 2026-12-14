@@ -24,6 +24,7 @@ const unwrapTestimonial = (response: unknown): TestimonialItem => {
 export type TestimonialsQueryParams = {
   page?: number;
   limit?: number;
+  isActive?: boolean;
 };
 
 export const testimonialsApi = appApi.injectEndpoints({

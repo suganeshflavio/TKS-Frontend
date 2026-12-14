@@ -201,36 +201,40 @@ export default function TestAttemptsModal({
                 <Spin />
               </div>
             </Text>
-          ) : attempts.length === 0 ? (
-            <Empty description="No student attempts yet." />
           ) : (
             <>
-              <Table
-                dataSource={attempts}
-                columns={columns}
-                rowKey={(record, index) => record.id ?? `attempt-${index}`}
-                pagination={false}
-                scroll={{ x: 1000 }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "flex-end",
-                  marginTop: 12,
-                }}
-              >
-                <Pagination
-                  current={data?.page ?? page}
-                  pageSize={data?.limit ?? pageSize}
-                  total={data?.total ?? 0}
-                  showSizeChanger
-                  pageSizeOptions={["5", "10", "20"]}
-                  showTotal={(total, range) =>
-                    `${range[0]}-${range[1]} of ${total} attempts`
-                  }
-                  onChange={handlePageChange}
+              {attempts.length === 0 ? (
+                <Empty description="No student attempts yet." />
+              ) : (
+                <Table
+                  dataSource={attempts}
+                  columns={columns}
+                  rowKey={(record, index) => record.id ?? `attempt-${index}`}
+                  pagination={false}
+                  scroll={{ x: 1000 }}
                 />
-              </div>
+              )}
+              {(attempts.length > 0 || page > 1 || (data?.total ?? 0) > 0) && (
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    marginTop: 12,
+                  }}
+                >
+                  <Pagination
+                    current={page}
+                    pageSize={pageSize}
+                    total={data?.total ?? 0}
+                    showSizeChanger
+                    pageSizeOptions={["5", "10", "20"]}
+                    showTotal={(total, range) =>
+                      total > 0 ? `${range[0]}-${range[1]} of ${total} attempts` : ""
+                    }
+                    onChange={handlePageChange}
+                  />
+                </div>
+              )}
             </>
           )}
         </div>

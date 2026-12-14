@@ -19,6 +19,8 @@ type UserQueryParams = {
   page?: number;
   limit?: number;
   search?: string;
+  isActive?: boolean;
+  role?: string;
 };
 
 const unwrapUser = (response: unknown): UserItem => {
@@ -36,11 +38,13 @@ const unwrapUser = (response: unknown): UserItem => {
 export const usersApi = appApi.injectEndpoints({
   endpoints: (builder) => ({
     getUsers: builder.query<PaginatedResponse<UserItem>, UserQueryParams>({
-      async queryFn({ page = 1, limit = 20, search }, _api, _extraOptions, fetchWithBQ) {
+      async queryFn({ page = 1, limit = 20, search, isActive, role }, _api, _extraOptions, fetchWithBQ) {
         const params = {
           page,
           limit,
           ...(search ? { search } : {}),
+          ...(typeof isActive === "boolean" ? { isActive } : {}),
+          ...(role ? { role } : {}),
         };
 
         const primary = await fetchWithBQ({

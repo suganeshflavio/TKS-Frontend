@@ -19,6 +19,7 @@ type NotesQueryParams = {
   page?: number;
   limit?: number;
   search?: string;
+  isActive?: boolean;
 };
 
 export type NotesUploadUrlRequest = {
@@ -80,13 +81,14 @@ const unwrapNotesUploadUrl = (response: unknown): NotesUploadUrlResponse => {
 export const notesApi = appApi.injectEndpoints({
   endpoints: (builder) => ({
     getNotesList: builder.query<PaginatedResponse<NotesItem>, NotesQueryParams>({
-      query: ({ page = 1, limit = 20, search }) => ({
+      query: ({ page = 1, limit = 20, search, isActive }) => ({
         url: "/notes",
         method: "GET",
         params: {
           page,
           limit,
           ...(search ? { search } : {}),
+          ...(typeof isActive === "boolean" ? { isActive } : {}),
         },
       }),
       transformResponse: unwrapNotesList,

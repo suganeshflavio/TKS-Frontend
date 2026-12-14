@@ -219,30 +219,35 @@ export default function WatchHistory() {
           <div style={{ display: "flex", justifyContent: "center", padding: 40 }}>
             <Spin />
           </div>
-        ) : records.length === 0 ? (
-          <Empty description="No video watch history found." />
         ) : (
           <>
-            <Table<WatchHistoryItem>
-              rowKey="id"
-              columns={columns}
-              dataSource={records}
-              size="small"
-              loading={isFetching}
-              pagination={false}
-              scroll={{ x: 960 }}
-            />
-            <Pagination
-              current={data?.page ?? page}
-              pageSize={data?.limit ?? limit}
-              total={total}
-              showSizeChanger
-              onChange={(nextPage, nextPageSize) => {
-                setPage(nextPage);
-                setLimit(nextPageSize);
-              }}
-              style={{ alignSelf: "flex-end" }}
-            />
+            {records.length === 0 ? (
+              <Empty description="No video watch history found." />
+            ) : (
+              <Table<WatchHistoryItem>
+                rowKey="id"
+                columns={columns}
+                dataSource={records}
+                size="small"
+                loading={isFetching}
+                pagination={false}
+                scroll={{ x: 960 }}
+              />
+            )}
+            {(records.length > 0 || page > 1 || total > 0) && (
+              <Pagination
+                current={page}
+                pageSize={limit}
+                total={total}
+                showSizeChanger
+                showTotal={(t, range) => (t > 0 ? `${range[0]}-${range[1]} of ${t}` : "")}
+                onChange={(nextPage, nextPageSize) => {
+                  setPage(nextPageSize !== limit ? 1 : nextPage);
+                  setLimit(nextPageSize);
+                }}
+                style={{ alignSelf: "flex-end" }}
+              />
+            )}
           </>
         )}
       </div>

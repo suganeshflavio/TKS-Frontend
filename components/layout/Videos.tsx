@@ -44,6 +44,7 @@ import {
 } from "@/store/features/videosApi";
 import LinkToTopicModal from "../modals/LinkToTopicModal";
 import { getErrorMessage } from "@/utils/error";
+import { pickList, pickTotal } from "@/utils/pagination";
 
 const { Title, Text } = Typography;
 
@@ -92,72 +93,6 @@ const beforeUploadVideoFile = (file: File) => {
   return true;
 };
 
-const pickVideoList = (payload: unknown): VideoItem[] => {
-  if (Array.isArray(payload)) {
-    return payload as VideoItem[];
-  }
-
-  if (!payload || typeof payload !== "object") {
-    return [];
-  }
-
-  const data = payload as Record<string, unknown>;
-  const directCandidates = [data.data, data.items, data.results, data.rows, data.videos];
-
-  for (const candidate of directCandidates) {
-    if (Array.isArray(candidate)) {
-      return candidate as VideoItem[];
-    }
-  }
-
-  if (data.data && typeof data.data === "object") {
-    const nested = data.data as Record<string, unknown>;
-    const nestedCandidates = [nested.data, nested.items, nested.results, nested.rows, nested.videos];
-
-    for (const candidate of nestedCandidates) {
-      if (Array.isArray(candidate)) {
-        return candidate as VideoItem[];
-      }
-    }
-  }
-
-  return [];
-};
-
-const pickTotal = (payload: unknown, fallbackLength: number) => {
-  if (Array.isArray(payload)) {
-    return payload.length;
-  }
-
-  if (!payload || typeof payload !== "object") {
-    return fallbackLength;
-  }
-
-  const data = payload as Record<string, unknown>;
-
-  if (typeof data.total === "number") {
-    return data.total;
-  }
-
-  if (typeof data.count === "number") {
-    return data.count;
-  }
-
-  if (data.data && typeof data.data === "object") {
-    const nested = data.data as Record<string, unknown>;
-
-    if (typeof nested.total === "number") {
-      return nested.total;
-    }
-
-    if (typeof nested.count === "number") {
-      return nested.count;
-    }
-  }
-
-  return fallbackLength;
-};
-
 export default function Videos() {
   const [form] = Form.useForm<VideoFormValues>();
   const [searchText, setSearchText] = useState("");
@@ -195,10 +130,11 @@ export default function Videos() {
     page,
     limit,
     search: searchText || undefined,
+    isActive: statusTab === "active",
   });
 
   const videos = useMemo(() => {
-    return pickVideoList(data).filter((video) => {
+    return pickList<VideoItem>(data, ["data", "items", "results", "rows", "videos"]).filter((video) => {
       const isActive = (video.isActive ?? video.IsActive) !== false;
       return isActive === (statusTab === "active");
     });
@@ -310,7 +246,11 @@ export default function Videos() {
         body: { isActive: nextActive },
       }).unwrap();
       message.success(`Video ${nextActive ? "unblocked" : "blocked"} successfully.`);
-      refetch();
+      if (page > 1 && videos.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        refetch();
+      }
     } catch (error: unknown) {
       message.error(getErrorMessage(error, "Unable to update video status."));
     } finally {
@@ -325,7 +265,11 @@ export default function Videos() {
       setDeletingId(id);
       await permanentDeleteVideo(id).unwrap();
       message.success("Video deleted successfully.");
-      refetch();
+      if (page > 1 && videos.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        refetch();
+      }
     } catch (error: unknown) {
       message.error(getErrorMessage(error, "Unable to delete video."));
     } finally {
@@ -710,8 +654,9 @@ export default function Videos() {
               pageSize: limit,
               total,
               showSizeChanger: true,
+              showTotal: (t, range) => (t > 0 ? `${range[0]}-${range[1]} of ${t}` : ""),
               onChange: (nextPage, nextPageSize) => {
-                setPage(nextPage);
+                setPage(nextPageSize !== limit ? 1 : nextPage);
                 setLimit(nextPageSize);
               },
             }}

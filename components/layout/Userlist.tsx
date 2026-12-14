@@ -50,6 +50,7 @@ import {
   useUpdateUserAccessMutation,
 } from "@/store/features/userAccessApi";
 import { getErrorMessage } from "@/utils/error";
+import { pickList, pickTotal } from "@/utils/pagination";
 const { Title, Text } = Typography;
 
 type UserFormValues = {
@@ -78,70 +79,6 @@ type CourseContent = {
 type CourseContentMap = Record<string, CourseContent>;
 
 type AccessKind = "video" | "notes" | "test";
-
-const pickUsers = (payload: unknown): UserItem[] => {
-  if (Array.isArray(payload)) {
-    return payload as UserItem[];
-  }
-
-  if (!payload || typeof payload !== "object") {
-    return [];
-  }
-
-  const data = payload as Record<string, unknown>;
-  const directCandidates = [data.data, data.items, data.results, data.rows, data.users];
-
-  for (const candidate of directCandidates) {
-    if (Array.isArray(candidate)) {
-      return candidate as UserItem[];
-    }
-  }
-
-  if (data.data && typeof data.data === "object") {
-    const nested = data.data as Record<string, unknown>;
-    const nestedCandidates = [nested.data, nested.items, nested.results, nested.rows, nested.users];
-
-    for (const candidate of nestedCandidates) {
-      if (Array.isArray(candidate)) {
-        return candidate as UserItem[];
-      }
-    }
-  }
-
-  return [];
-};
-
-const pickCourses = (payload: unknown): CourseItem[] => {
-  if (Array.isArray(payload)) {
-    return payload as CourseItem[];
-  }
-
-  if (!payload || typeof payload !== "object") {
-    return [];
-  }
-
-  const data = payload as Record<string, unknown>;
-  const candidates = [data.data, data.items, data.results, data.rows, data.courses];
-
-  for (const candidate of candidates) {
-    if (Array.isArray(candidate)) {
-      return candidate as CourseItem[];
-    }
-  }
-
-  if (data.data && typeof data.data === "object") {
-    const nested = data.data as Record<string, unknown>;
-    const nestedCandidates = [nested.data, nested.items, nested.results, nested.rows, nested.courses];
-
-    for (const candidate of nestedCandidates) {
-      if (Array.isArray(candidate)) {
-        return candidate as CourseItem[];
-      }
-    }
-  }
-
-  return [];
-};
 
 const getCourseName = (course: CourseItem) => course.courseName ?? course.name ?? course.title ?? course.id;
 
@@ -207,6 +144,8 @@ export default function Userlist() {
     page,
     limit,
     search: searchText || undefined,
+    isActive: statusTab === "active",
+    role: "STUDENT",
   });
 
   const userDetailArgs = editingId ?? skipToken;
@@ -225,16 +164,16 @@ export default function Userlist() {
   const [updateUserAccess, { isLoading: isUpdatingAccess }] = useUpdateUserAccessMutation();
 
   const users = useMemo(() => {
-    return pickUsers(data).filter((user) => {
+    return pickList<UserItem>(data, ["data", "items", "results", "rows", "users"]).filter((user) => {
       const role = (user.role ?? user.Role ?? "").toLowerCase();
       const isActive = (user.isActive ?? user.IsActive) !== false;
       return role === "student" && isActive === (statusTab === "active");
     });
   }, [data, statusTab]);
-  const total = useMemo(() => users.length, [users.length]);
+  const total = useMemo(() => pickTotal(data, users.length), [data, users.length]);
 
   const courses = useMemo(() => {
-    return pickCourses(coursesPayload).filter((course) => {
+    return pickList<CourseItem>(coursesPayload, ["data", "items", "results", "rows", "courses"]).filter((course) => {
       const isActive = course.isActive ?? course.IsActive;
       return isActive !== false;
     });
@@ -454,7 +393,11 @@ export default function Userlist() {
       setStatusUpdatingId(id);
       await updateUser({ id, body: { isActive: nextActive } }).unwrap();
       message.success(`User ${nextActive ? "unblocked" : "blocked"} successfully.`);
-      refetch();
+      if (page > 1 && users.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        refetch();
+      }
     } catch(error:unknown) {
       message.error(getErrorMessage(error, "Unable to update user status."));
     } finally {
@@ -467,7 +410,11 @@ export default function Userlist() {
       setDeletingId(id);
       await permanentDeleteUser(id).unwrap();
       message.success("User deleted successfully.");
-      refetch();
+      if (page > 1 && users.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        refetch();
+      }
     } catch(error:unknown) {
       message.error(getErrorMessage(error, "Unable to delete user."));
     } finally {
@@ -702,8 +649,9 @@ export default function Userlist() {
             pageSize: limit,
             total,
             showSizeChanger: true,
+            showTotal: (t, range) => (t > 0 ? `${range[0]}-${range[1]} of ${t}` : ""),
             onChange: (nextPage, nextPageSize) => {
-              setPage(nextPage);
+              setPage(nextPageSize !== limit ? 1 : nextPage);
               setLimit(nextPageSize);
             },
           }}

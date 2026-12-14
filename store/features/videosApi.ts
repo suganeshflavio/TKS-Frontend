@@ -25,6 +25,7 @@ type VideoQueryParams = {
   page?: number;
   limit?: number;
   search?: string;
+  isActive?: boolean;
 };
 
 export type VideoUploadUrlRequest = {
@@ -86,13 +87,14 @@ const unwrapVideoUploadUrl = (response: unknown): VideoUploadUrlResponse => {
 export const videosApi = appApi.injectEndpoints({
   endpoints: (builder) => ({
     getVideos: builder.query<PaginatedResponse<VideoItem>, VideoQueryParams>({
-      query: ({ page = 1, limit = 20, search }) => ({
+      query: ({ page = 1, limit = 20, search, isActive }) => ({
         url: "/videos",
         method: "GET",
         params: {
           page,
           limit,
           ...(search ? { search } : {}),
+          ...(typeof isActive === "boolean" ? { isActive } : {}),
         },
       }),
       transformResponse: unwrapVideosList,

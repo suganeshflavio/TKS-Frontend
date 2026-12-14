@@ -54,6 +54,7 @@ type CourseQueryParams = {
   page?: number;
   limit?: number;
   search?: string;
+  isActive?: boolean;
 };
 
 const unwrapCourse = (response: unknown): CourseItem => {
@@ -71,11 +72,12 @@ const unwrapCourse = (response: unknown): CourseItem => {
 export const coursesApi = appApi.injectEndpoints({
   endpoints: (builder) => ({
     getCourses: builder.query<PaginatedResponse<CourseItem>, CourseQueryParams>({
-      async queryFn({ page = 1, limit = 10, search }, _api, _extraOptions, fetchWithBQ) {
+      async queryFn({ page = 1, limit = 10, search, isActive }, _api, _extraOptions, fetchWithBQ) {
         const params = {
           page,
           limit,
           ...(search ? { search } : {}),
+          ...(typeof isActive === "boolean" ? { isActive } : {}),
         };
 
         const primary = await fetchWithBQ({

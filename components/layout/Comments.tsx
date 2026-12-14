@@ -198,6 +198,13 @@ export default function Comments() {
       setDeletingId(comment.id);
       await deleteComment(comment.id).unwrap();
       message.success("Comment deleted successfully.");
+      if (
+        page > 1 &&
+        videoGroups.length === 1 &&
+        videoGroups[0].comments.filter((c) => c.id !== comment.id && c.parentId !== comment.id).length === 0
+      ) {
+        setPage((prev) => Math.max(1, prev - 1));
+      }
     } catch (error: unknown) {
       message.error(getErrorMessage(error, "Unable to delete comment."));
     } finally {
@@ -229,41 +236,46 @@ export default function Comments() {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 100 }}>
             <Spin />
             </div>
-        ) : videoGroups.length === 0 ? (
-          <Empty description="No comments found." />
         ) : (
           <>
-          <Collapse
-            items={videoGroups.map((group) => ({
-              key: group.videoId,
-              label: (
-                <div>
-                  <Text strong>{group.videoName}</Text>{" "}
-                  <Tag icon={<CommentOutlined />}>{group.comments.length}</Tag>
-                </div>
-              ),
-              children: (
-                <CommentThread
-                  comments={group.comments}
-                  onReply={openReplyModal}
-                  onDelete={onDeleteComment}
-                  deletingId={deletingId}
-                />
-              ),
-            }))}
-          />
-        <Pagination
-          current={page}
-          pageSize={limit}
-          total={total}
-          showSizeChanger
-          onChange={(nextPage, nextPageSize) => {
-            setPage(nextPage);
-            setLimit(nextPageSize);
-          }}
-          style={{ alignSelf: "flex-end" }}
-        />
-        </>
+            {videoGroups.length === 0 ? (
+              <Empty description="No comments found." />
+            ) : (
+              <Collapse
+                items={videoGroups.map((group) => ({
+                  key: group.videoId,
+                  label: (
+                    <div>
+                      <Text strong>{group.videoName}</Text>{" "}
+                      <Tag icon={<CommentOutlined />}>{group.comments.length}</Tag>
+                    </div>
+                  ),
+                  children: (
+                    <CommentThread
+                      comments={group.comments}
+                      onReply={openReplyModal}
+                      onDelete={onDeleteComment}
+                      deletingId={deletingId}
+                    />
+                  ),
+                }))}
+              />
+            )}
+            {(videoGroups.length > 0 || page > 1 || total > 0) && (
+              <Pagination
+                current={page}
+                pageSize={limit}
+                total={total}
+                showSizeChanger
+                showTotal={(t, range) => (t > 0 ? `${range[0]}-${range[1]} of ${t}` : "")}
+                onChange={(nextPage, nextPageSize) => {
+                  setPage(nextPageSize !== limit ? 1 : nextPage);
+                  setLimit(nextPageSize);
+                }}
+                style={{ alignSelf: "flex-end" }}
+              />
+            )}
+          </>
         )}
 
       </div>

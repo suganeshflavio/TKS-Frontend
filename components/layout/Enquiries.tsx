@@ -41,6 +41,7 @@ export default function Enquiries() {
   ];
 
   const enquiries = data?.enquiries ?? [];
+  const total = data?.total ?? 0;
 
   return (
     <Card style={{ borderRadius: 8 }}>
@@ -56,28 +57,34 @@ export default function Enquiries() {
           <div style={{ display: "flex", justifyContent: "center", padding: 40 }}>
             <Spin />
           </div>
-        ) : enquiries.length === 0 ? (
-          <Empty description="No enquiries found." />
         ) : (
-            <>
-          <Table<EnquiryItem>
-            rowKey="id"
-            columns={columns}
-            dataSource={enquiries}
-            pagination={false}
-            scroll={{ x: 900 }}
-          />
-        <Pagination
-          current={data?.page ?? page}
-          pageSize={data?.limit ?? limit}
-          total={data?.total ?? 0}
-          showSizeChanger
-          onChange={(nextPage, nextPageSize) => {
-            setPage(nextPage);
-            setLimit(nextPageSize);
-          }}
-        />
-        </>
+          <>
+            {enquiries.length === 0 ? (
+              <Empty description="No enquiries found." />
+            ) : (
+              <Table<EnquiryItem>
+                rowKey="id"
+                columns={columns}
+                dataSource={enquiries}
+                pagination={false}
+                scroll={{ x: 900 }}
+              />
+            )}
+            {(enquiries.length > 0 || page > 1 || total > 0) && (
+              <Pagination
+                current={page}
+                pageSize={limit}
+                total={total}
+                showSizeChanger
+                showTotal={(t, range) => (t > 0 ? `${range[0]}-${range[1]} of ${t}` : "")}
+                onChange={(nextPage, nextPageSize) => {
+                  setPage(nextPageSize !== limit ? 1 : nextPage);
+                  setLimit(nextPageSize);
+                }}
+                style={{ alignSelf: "flex-end" }}
+              />
+            )}
+          </>
         )}
 
       </div>

@@ -50,7 +50,7 @@ export const commentsApi = appApi.injectEndpoints({
         params: {
           page,
           limit,
-          ...(search ? { search } : {}),
+          ...(search ? { search, videoName: search } : {}),
         },
       }),
       transformResponse: unwrapCommentsList,

@@ -35,6 +35,7 @@ import {
 } from "@/store/features/coursesApi";
 import CourseContentModal from "../modals/CourseContentModal";
 import { getErrorMessage } from "@/utils/error";
+import { pickList, pickTotal } from "@/utils/pagination";
 
 const { Title, Text } = Typography;
 
@@ -46,84 +47,6 @@ type CourseFormValues = {
   strikePrice?: number;
   validityMonths?: number;
   installments?: number;
-};
-
-const pickCourseList = (payload: unknown): CourseItem[] => {
-  if (Array.isArray(payload)) {
-    return payload as CourseItem[];
-  }
-
-  if (!payload || typeof payload !== "object") {
-    return [];
-  }
-
-  const data = payload as Record<string, unknown>;
-  const directCandidates = [
-    data.data,
-    data.items,
-    data.results,
-    data.rows,
-    data.courses,
-  ];
-
-  for (const candidate of directCandidates) {
-    if (Array.isArray(candidate)) {
-      return candidate as CourseItem[];
-    }
-  }
-
-  if (data.data && typeof data.data === "object") {
-    const nested = data.data as Record<string, unknown>;
-    const nestedCandidates = [
-      nested.data,
-      nested.items,
-      nested.results,
-      nested.rows,
-      nested.courses,
-    ];
-
-    for (const candidate of nestedCandidates) {
-      if (Array.isArray(candidate)) {
-        return candidate as CourseItem[];
-      }
-    }
-  }
-
-  return [];
-};
-
-const pickTotal = (payload: unknown, fallbackLength: number) => {
-  if (Array.isArray(payload)) {
-    return payload.length;
-  }
-
-  if (!payload || typeof payload !== "object") {
-    return fallbackLength;
-  }
-
-  const data = payload as Record<string, unknown>;
-
-  if (typeof data.total === "number") {
-    return data.total;
-  }
-
-  if (typeof data.count === "number") {
-    return data.count;
-  }
-
-  if (data.data && typeof data.data === "object") {
-    const nested = data.data as Record<string, unknown>;
-
-    if (typeof nested.total === "number") {
-      return nested.total;
-    }
-
-    if (typeof nested.count === "number") {
-      return nested.count;
-    }
-  }
-
-  return fallbackLength;
 };
 
 export default function CoursePage() {
@@ -142,6 +65,7 @@ export default function CoursePage() {
     page,
     limit,
     search: searchText || undefined,
+    isActive: statusTab === "active",
   });
 
   const courseDetailArgs = editingId ?? skipToken;
@@ -153,7 +77,7 @@ export default function CoursePage() {
   const [permanentDeleteCourse] = usePermanentDeleteCourseMutation();
 
   const courses = useMemo(() => {
-    return pickCourseList(data).filter((course) => {
+    return pickList<CourseItem>(data, ["data", "items", "results", "rows", "courses"]).filter((course) => {
       const isActive = (course.isActive ?? course.IsActive) !== false;
       return isActive === (statusTab === "active");
     });
@@ -225,7 +149,11 @@ export default function CoursePage() {
         },
       }).unwrap();
       message.success(`Course ${nextActive ? "unblocked" : "blocked"} successfully.`);
-      refetch();
+      if (page > 1 && courses.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        refetch();
+      }
     } catch(error) {
       message.error(getErrorMessage(error, "Unable to update course status."));
     } finally {
@@ -240,7 +168,11 @@ export default function CoursePage() {
       setDeletingId(courseId);
       await permanentDeleteCourse(courseId).unwrap();
       message.success("Course deleted successfully.");
-      refetch();
+      if (page > 1 && courses.length === 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        refetch();
+      }
     } catch(error) {
       message.error(getErrorMessage(error, "Unable to delete course."));
     } finally {
@@ -395,8 +327,9 @@ export default function CoursePage() {
             pageSize: limit,
             total,
             showSizeChanger: true,
+            showTotal: (t, range) => (t > 0 ? `${range[0]}-${range[1]} of ${t}` : ""),
             onChange: (nextPage, nextPageSize) => {
-              setPage(nextPage);
+              setPage(nextPageSize !== limit ? 1 : nextPage);
               setLimit(nextPageSize);
             },
           }}
